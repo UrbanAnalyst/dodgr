@@ -89,6 +89,12 @@
 #' are retained in the `dodgr` version, from which ways with specified values
 #' can easily be removed or modified, as demonstrated in the examples.
 #'
+#' With elevation data, times for the "foot" profile are adjusted for slope with
+#' Tobler's hiking function. Bicycle times are 11% slower for every 1% of
+#' climb, while descents are 7% faster for every 1%. Because elevation data are
+#' generally much coarser than street network edges, gradients are assigned as
+#' rolling averages along adjoining edges out to 50 metres distant.
+#'
 #' Restrictions and time-penalties on turns can be implemented by setting
 #' `turn_penalty = TRUE`, which will then honour turn restrictions specified in
 #' OSM (unless the "penalties" table of \link{weighting_profiles} has
@@ -731,6 +737,7 @@ weight_streetnet.sc <- function (x,
         ) %>% # modify d_weighted
         weight_by_num_lanes (wt_profile) %>%
         calc_edge_time (wt_profile) %>% # add time
+        sc_incline_gradient (x, wt_profile) %>%
         sc_traffic_lights (
             x,
             wt_profile,

@@ -1,5 +1,12 @@
 # v0.5.0.00x (dev version)
 
+## Major changes
+
+- Revised calculations of elevation-based times for pedestrian and bicycle routing.
+  - Gradients are averaged over lengths of about 50m along each way.
+  - Elevation changes are assigned properly to reversed edges.
+  - Bicycle routing includes downhill increase in speed.
+
 ## Minor changes
 
 - Fix `weight_streetnet()` with elevation data and "foot" profile, so routes consider both `time` and `time_weighted`.
