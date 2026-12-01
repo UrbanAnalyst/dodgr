@@ -147,8 +147,8 @@ bench::mark (
     ## # A tibble: 2 × 3
     ##   expression   min median
     ##   <bch:expr> <dbl>  <dbl>
-    ## 1 full       0.769  0.769
-    ## 2 prop_only  0.184  0.185
+    ## 1 full       1.06   1.06 
+    ## 2 prop_only  0.246  0.248
 
 The default value of `proportions_only = FALSE` should be used only if
 additional information from the distance matrices themselves is required
@@ -271,9 +271,9 @@ bench::mark (
     ## # A tibble: 3 × 3
     ##   expression    min median
     ##   <bch:expr>  <dbl>  <dbl>
-    ## 1 full       0.792  0.792 
-    ## 2 prop_only  0.184  0.184 
-    ## 3 dlimit     0.0520 0.0523
+    ## 1 full       1.06   1.06  
+    ## 2 prop_only  0.243  0.245 
+    ## 3 dlimit     0.0629 0.0634
 
 Finally, note that the efficiency of distance-threshold queries scales
 non-linearly with increases in `dlimit`, with queries quickly becoming

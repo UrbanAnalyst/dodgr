@@ -771,17 +771,17 @@ compare_heaps (graph, nverts = 100)
     ## # A tibble: 11 × 6
     ##    expression                 min   median `itr/sec` mem_alloc `gc/sec`
     ##    <bch:expr>            <bch:tm> <bch:tm>     <dbl> <bch:byt>    <dbl>
-    ##  1 BHeap                   1.16ms    1.2ms      830.    45.3KB     15.8
-    ##  2 FHeap                   1.18ms   1.23ms      802.    45.3KB     14.9
-    ##  3 TriHeap                 1.18ms   1.23ms      807.    45.3KB     14.9
-    ##  4 TriHeapExt            997.77µs   1.04ms      949.    48.4KB     19.4
-    ##  5 Heap23                  1.18ms   1.23ms      808.    45.3KB     14.9
-    ##  6 BHeap_contracted       997.5µs   1.05ms      942.    20.1KB     17.1
-    ##  7 FHeap_contracted        1.01ms   1.06ms      931.    20.1KB     17.1
-    ##  8 TriHeap_contracted      1.01ms   1.06ms      931.    20.1KB     19.4
-    ##  9 TriHeapExt_contracted 758.93µs 804.86µs     1222.    20.1KB     21.6
-    ## 10 Heap23_contracted       1.01ms   1.07ms      919.    20.1KB     17.1
-    ## 11 igraph                 566.4µs 608.43µs     1623.   502.2KB     25.2
+    ##  1 BHeap                   1.44ms   1.53ms      614.    45.3KB     12.7
+    ##  2 FHeap                   1.45ms   1.54ms      639.    45.3KB     13.5
+    ##  3 TriHeap                 1.49ms   1.57ms      625.    45.3KB     10.5
+    ##  4 TriHeapExt              1.32ms   1.38ms      719.    48.4KB     15.0
+    ##  5 Heap23                  1.49ms   1.56ms      619.    45.3KB     10.6
+    ##  6 BHeap_contracted        1.25ms   1.33ms      745.    20.1KB     14.9
+    ##  7 FHeap_contracted        1.26ms   1.34ms      743.    20.1KB     15.0
+    ##  8 TriHeap_contracted      1.28ms   1.34ms      739.    20.1KB     12.7
+    ##  9 TriHeapExt_contracted   1.06ms   1.12ms      888.    20.1KB     17.2
+    ## 10 Heap23_contracted       1.28ms   1.34ms      737.    20.1KB     14.9
+    ## 11 igraph                756.77µs 802.06µs     1231.   502.2KB     17.5
 
 The key column of that `data.frame` is `relative`, which quantifies the
 relative performance of each test in relation to the best which is given
@@ -893,8 +893,8 @@ bench::mark (
     ## # A tibble: 2 × 6
     ##   expression      min   median `itr/sec` mem_alloc `gc/sec`
     ##   <bch:expr> <bch:tm> <bch:tm>     <dbl> <bch:byt>    <dbl>
-    ## 1 full          9.7ms   10.1ms      97.1    1.23MB     2.02
-    ## 2 contracted   1.93ms      2ms     493.   277.97KB     4.09
+    ## 1 full           13ms  13.68ms      72.6    1.23MB     2.02
+    ## 2 contracted   2.49ms   2.58ms     384.   277.97KB     6.23
 
 And contracting the graph has a similar effect of speeding up pairwise
 routing between these 100 points. All routing algorithms scale

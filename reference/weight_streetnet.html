@@ -33,7 +33,7 @@ Custom weighting profiles are also possible, as explained in the Note below."></
 
     <a class="navbar-brand me-2" href="../index.html">dodgr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.0.013</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.0.016</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -259,6 +259,11 @@ restrictions on access are generally specified by specifying a value for the
 key of "access". Include "access" in <code>keep_cols</code> will ensure these values
 are retained in the <code>dodgr</code> version, from which ways with specified values
 can easily be removed or modified, as demonstrated in the examples.</p>
+<p>With elevation data, times for the "foot" profile are adjusted for slope with
+Tobler's hiking function. Bicycle times are 11% slower for every 1% of
+climb, while descents are 7% faster for every 1%. Because elevation data are
+generally much coarser than street network edges, gradients are assigned as
+rolling averages along adjoining edges out to 50 metres distant.</p>
 <p>Restrictions and time-penalties on turns can be implemented by setting
 <code>turn_penalty = TRUE</code>, which will then honour turn restrictions specified in
 OSM (unless the "penalties" table of <a href="weighting_profiles.html">weighting_profiles</a> has
