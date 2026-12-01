@@ -353,52 +353,109 @@ calc_edge_time <- function (graph, wt_profile) {
     graph$time <- graph [[gr_cols$d]] / speed_m_per_s
     graph$time_weighted <- graph [[gr_cols$d_weighted]] / speed_m_per_s
 
-    if ("dz" %in% names (graph) &&
-        wt_profile %in% c ("foot", "bicycle")) {
-        graph <- times_by_incline (graph, wt_profile)
-    }
     graph$maxspeed <- NULL
 
     return (graph)
 }
 
-# increase both real and weighted times according to elevation increases:
+# Gradient of each edge of an 'sc' network, in the direction from ".vx0" to
+# ".vx1", used to adjust times for slope. Elevations come from rasters with
+# cells which are generally much larger than edges are long, so height changes
+# of single edges give unrealistic gradients. Each way is instead divided into
+# windows of equal length, of about `window` metres, and each edge is given the
+# net height change over its window divided by the length of that window,
+# limited to `max_grad` in either direction. The measured height change of each
+# edge remains in the "dz" column.
+sc_incline_gradient <- function (graph, x, wt_profile,
+                                 window = 50, max_grad = 0.35) {
+
+    if (!("dz" %in% names (graph) && wt_profile %in% c ("foot", "bicycle")) ||
+        nrow (graph) == 0L) {
+        return (graph)
+    }
+
+    # Order edges along each way, as given in 'object_link_edge':
+    ole <- x$object_link_edge
+    pos <- match (
+        paste (graph$edge_, graph$object_),
+        paste (ole$edge_, ole$object_)
+    )
+    index <- order (graph$object_, pos)
+    n <- length (index)
+
+    object <- as.character (graph$object_ [index])
+    vx0 <- graph$.vx0 [index]
+    vx1 <- graph$.vx1 [index]
+    d <- graph$d [index]
+    dz <- graph$dz [index]
+
+    # A new run starts with each way, and wherever consecutive edges of a way
+    # do not join:
+    joins <- object [-1L] == object [-n] & vx0 [-1L] == vx1 [-n]
+    run_start <- c (TRUE, is.na (joins) | !joins)
+    run <- cumsum (run_start)
+
+    # Assign each edge to a window by the position of its mid-point:
+    d_cum <- cumsum (d)
+    d_mid <- d_cum - d / 2 - (d_cum - d) [run_start] [run]
+    len <- as.vector (rowsum (d, run, reorder = FALSE)) [run]
+    num <- pmax (1, round (len / window))
+    bin <- ifelse (len > 0, pmin (floor (d_mid * num / len), num - 1), 0)
+    win <- cumsum (run_start | c (TRUE, bin [-1L] != bin [-n]))
+
+    # Edges with unknown height changes take the gradient of the rest of their
+    # window, and windows with no known height changes or no length are flat.
+    known <- is.finite (dz)
+    rise <- as.vector (rowsum (ifelse (known, dz, 0), win, reorder = FALSE))
+    run_length <- as.vector (rowsum (ifelse (known, d, 0), win, reorder = FALSE))
+    s <- ifelse (run_length > 0, rise / run_length, 0)
+    s <- pmin (pmax (s, -max_grad), max_grad)
+
+    graph$incline_s <- NA_real_
+    graph$incline_s [index] <- s [win]
+
+    return (graph)
+}
+
+# Adjust both real and weighted times for slope, using the "incline_s" gradient
+# of each edge in its direction of travel. Waiting times at traffic signals, in
+# "signal_wait", are not affected. Both of these temporary columns are removed.
 times_by_incline <- function (graph, wt_profile) {
 
-    cost_tobler <- function (dz, cost0) {
-        cost <- 1 / (6 * exp (-3.5 * abs (dz + 0.05)))
-        cost / cost0
+    wait <- graph$signal_wait
+    if (is.null (wait)) {
+        wait <- 0
+    }
+    s <- graph$incline_s
+    graph$signal_wait <- graph$incline_s <- NULL
+
+    if (is.null (s) || !wt_profile %in% c ("foot", "bicycle")) {
+        return (graph)
     }
 
     if (wt_profile == "foot") {
         # Used to just be
         # [Naismith's Rule](https://en.wikipedia.org/wiki/Naismith%27s_rule)
         # time <- time + dz / 10
-        # but updated to Tobler's hiking rule; see issue #124
-        if ("dz" %in% names (graph)) {
-            cost0 <- 1 / (6 * exp (-3.5 * 0.05))
-            cost <- cost_tobler (graph$dz / graph$d, cost0)
-            graph$time <- graph$time * cost
-            graph$time_weighted <- graph$time_weighted * cost
-        }
-
-    } else if (wt_profile == "bicycle") {
+        # but updated to Tobler's hiking rule; see issue #124. The factor is
+        # relative to the speed on flat ground.
+        cost <- exp (3.5 * (abs (s + 0.05) - 0.05))
+    } else {
+        # Climbing:
         # http://theclimbingcyclist.com/gradients-and-cycling-how-much-harder-are-steeper-climbs/ # nolint
         # http://cycleseven.org/effect-of-hills-on-cycling-effort
         # The latter argues for a linear relationship with a reduction in speed
         # of "about 11% for every 1% change in steepness". For 0.01 to translate
-        # to 0.11, it needs to be multiplied by 0.11 / 0.01, or 11
-        if ("dz" %in% names (graph)) {
-            index <- which (graph$dz > 0)
-            graph$time [index] <- graph$time [index] *
-                (1 + 11 * graph$dz [index] / graph$d [index])
-            graph$time_weighted [index] <- graph$time_weighted [index] *
-                (1 + 11 * graph$dz [index] / graph$d [index])
-        }
-        # ... TODO: Downhill
-        # http://www.sportsci.org/jour/9804/dps.html
-        # downhill cycling speed ~ sqrt (slope)
+        # to 0.11, it needs to be multiplied by 0.11 / 0.01, or 11.
+        # Descending: speed increases by 7% for every 1% of steepness, up to
+        # twice the speed on flat ground, beyond which riders are presumed to
+        # brake.
+        cost <- ifelse (s > 0, 1 + 11 * s, pmax (0.5, 1 / (1 - 7 * s)))
     }
+
+    graph$time <- (graph$time - wait) * cost + wait
+    graph$time_weighted <- graph$time_weighted * cost
+
     return (graph)
 }
 
@@ -416,6 +473,7 @@ sc_traffic_lights <- function (graph, x, wt_profile, wt_profile_file) {
     oles <- x$object_link_edge %>% dplyr::filter (object_ %in% objs$object_)
     # Then the actual nodes with the traffic lights
     nodes <- traffic_signal_nodes (x)
+    time0 <- graph$time
     # Increment waiting times for edges ending at those nodes
     index <- which (graph$edge_ %in% oles$edge_ &
         graph$.vx1 %in% nodes)
@@ -426,6 +484,9 @@ sc_traffic_lights <- function (graph, x, wt_profile, wt_profile_file) {
     index2 <- which (graph$.vx0 %in% nodes &
         !graph$.vx0 %in% graph$.vx0 [index])
     graph$time [index2] <- graph$time [index2] + wait
+
+    # Recorded so that waiting times are not adjusted for slope:
+    graph$signal_wait <- graph$time - time0
 
     return (graph)
 }
@@ -483,7 +544,9 @@ sc_duplicate_edges <- function (x, wt_profile) {
     xnew <- swap_cols (xnew, ".vx0_x", ".vx1_x")
     xnew <- swap_cols (xnew, ".vx0_y", ".vx1_y")
     xnew$edge_ <- rcpp_gen_hash (nrow (xnew), 10)
+    xnew <- reverse_incline (xnew)
 
+    num_contra <- 0L
     if (wt_profile == "bicycle") {
         index <- which (x$oneway)
         xnew2 <- x [index, ]
@@ -491,8 +554,9 @@ sc_duplicate_edges <- function (x, wt_profile) {
         xnew2 <- swap_cols (xnew2, ".vx0_x", ".vx1_x")
         xnew2 <- swap_cols (xnew2, ".vx0_y", ".vx1_y")
         xnew2$edge_ <- rcpp_gen_hash (nrow (xnew2), 10)
+        xnew2 <- reverse_incline (xnew2)
         xnew2$d_weighted <- xnew2$d * 2
-        xnew2$time_weighted <- xnew2$time * 2
+        num_contra <- nrow (xnew2)
 
         xnew <- rbind (xnew, xnew2)
     }
@@ -500,7 +564,23 @@ sc_duplicate_edges <- function (x, wt_profile) {
     res <- rbind (x, xnew)
     res$oneway <- NULL
 
+    # Each direction now has its own gradient:
+    res <- times_by_incline (res, wt_profile)
+
+    # Contra-flow edges, which are the final rows, have twice the real time:
+    contra <- nrow (res) - num_contra + seq_len (num_contra)
+    res$time_weighted [contra] <- res$time [contra] * 2
+
     return (res)
+}
+
+# Height changes and gradients of reversed edges have the opposite sign
+reverse_incline <- function (x) {
+
+    for (col in intersect (c ("dz", "incline_s"), names (x))) {
+        x [[col]] <- -x [[col]]
+    }
+    return (x)
 }
 
 swap_cols <- function (x, cola, colb) {
